@@ -2,7 +2,7 @@
 
 [日本語](README.md)
 
-Mirror a selected area of the screen or an NDI source to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps.
+Mirror a selected area of the screen on Windows, macOS, or Linux, or an NDI source, to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps.
 
 ## Setup
 
