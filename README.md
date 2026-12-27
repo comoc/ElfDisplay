@@ -2,18 +2,15 @@
 
 [English](README.en.md)
 
-Windows・macOS・Linux の画面の一部または NDI ソースを、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。macOS には制限があります（[macOS](#macos) を参照）。
+Windows・Linux の画面の一部または NDI ソースを、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
+
+macOS には対応していません。macOS 27.2.1 では、モニタは認識されますが、macOS が USB インターフェースの確保を拒否するため動作しません（ほかのバージョンは未確認）。
 
 ## 準備
 - [uv](https://docs.astral.sh/uv/) を入れる
 
 ### Windows
 - [Zadig](https://zadig.akeo.ie/) で `Elfcast`（USB ID `05AC 12AD`）に `WinUSB` を入れる（最初の 1 回だけ）
-
-### macOS
-- **macOS 27.2.1 では動作しません。** モニタは認識されますが、macOS が USB インターフェースの確保を拒否します（`sudo` でも、Chrome の WebUSB でも同じ）。ほかのバージョンでは未確認です。
-- macOS の「画面収録」で、ターミナルまたは実行するアプリを許可する
-- 初回のみ、USB デバイスへのアクセスに管理者権限が必要になる場合があります
 
 ### Linux
 - X11 環境を推奨します（Wayland では画面の範囲選択や取得が制限される場合があります）
@@ -24,7 +21,7 @@ Windows・macOS・Linux の画面の一部または NDI ソースを、小型 US
   ```
 
 ## 使い方
-Windows では `ElfDisplay.bat` をダブルクリックするか、次を実行します。macOS/Linux では次を実行します。
+Windows では `ElfDisplay.bat` をダブルクリックするか、次を実行します。Linux では次を実行します。
 ```
 uv run elfdisplay.py
 ```

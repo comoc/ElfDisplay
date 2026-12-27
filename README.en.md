@@ -2,7 +2,9 @@
 
 [日本語](README.md)
 
-Mirror a selected area of the screen on Windows, macOS, or Linux, or an NDI source, to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps. macOS support is limited; see [macOS](#macos).
+Mirror a selected area of the screen on Windows or Linux, or an NDI source, to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps.
+
+macOS is not supported. On macOS 27.2.1, the monitor is detected, but macOS refuses to let programs claim its USB interface (other versions have not been tested).
 
 ## Setup
 
@@ -11,12 +13,6 @@ Mirror a selected area of the screen on Windows, macOS, or Linux, or an NDI sour
 ### Windows
 
 - Use [Zadig](https://zadig.akeo.ie/) to install `WinUSB` for `Elfcast` (USB ID `05AC 12AD`). This is required only once.
-
-### macOS
-
-- **Does not work on macOS 27.2.1.** The monitor is detected, but macOS refuses to let programs claim its USB interface, even with `sudo` or through WebUSB in Chrome. Other versions have not been tested.
-- Allow screen recording for Terminal or the app you use to run the program in macOS Privacy & Security settings.
-- Administrator privileges may be required the first time you access the USB device.
 
 ### Linux
 
@@ -35,7 +31,7 @@ On Windows, double-click `ElfDisplay.bat` or run:
 uv run elfdisplay.py
 ```
 
-On macOS and Linux, run the command above. Drag to select an area (the aspect ratio is fixed at 240:296); press Esc to cancel. Press Ctrl+C to stop.
+On Linux, run the command above. Drag to select an area (the aspect ratio is fixed at 240:296); press Esc to cancel. Press Ctrl+C to stop.
 
 Pass the displayed `--region=X,Y,WIDTH` option on the next run to reuse the same area:
 
