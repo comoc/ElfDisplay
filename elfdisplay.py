@@ -1,7 +1,7 @@
 """Mirror a screen area or NDI source to Elfcast.
 
-  uv run elfmonitor.py                     Select an area by dragging
-  uv run elfmonitor.py --region X,Y,WIDTH  Mirror a specified area (height follows the aspect ratio)
+  uv run elfdisplay.py                     Select an area by dragging
+  uv run elfdisplay.py --region X,Y,WIDTH  Mirror a specified area (height follows the aspect ratio)
 """
 import argparse
 import queue
@@ -288,7 +288,7 @@ class NDICapture:
         recv_desc.color_format = NDIlib.RECV_COLOR_FORMAT_BGRX_BGRA
         recv_desc.bandwidth = NDIlib.RECV_BANDWIDTH_HIGHEST
         recv_desc.allow_video_fields = True
-        recv_desc.ndi_recv_name = "ELFMonitor"
+        recv_desc.ndi_recv_name = "ElfDisplay"
         self.recv = NDIlib.recv_create_v3(recv_desc)
         if self.recv is None:
             raise NDIError("Unable to create the NDI receiver.")

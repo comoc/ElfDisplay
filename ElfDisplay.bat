@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-uv run elfmonitor.py
+uv run elfdisplay.py
 if errorlevel 1 pause
