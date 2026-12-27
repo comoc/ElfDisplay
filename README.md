@@ -1,4 +1,4 @@
-# ELFMonitor
+# ElfDisplay
 
 [English](README.en.md)
 
@@ -23,32 +23,32 @@ Windows・macOS・Linux の画面の一部または NDI ソースを、小型 US
   ```
 
 ## 使い方
-Windows では `ELFMonitor.bat` をダブルクリックするか、次を実行します。macOS/Linux では次を実行します。
+Windows では `ElfDisplay.bat` をダブルクリックするか、次を実行します。macOS/Linux では次を実行します。
 ```
-uv run elfmonitor.py
+uv run elfdisplay.py
 ```
 映したい範囲をドラッグすると始まります（縦横比は 240:296 に固定、Esc で取り消し）。Ctrl+C で止めます。
 
 起動時に表示される `--region=X,Y,幅` を付けると、次から同じ範囲で始まります。
 ```
-uv run elfmonitor.py --region=0,0,720
+uv run elfdisplay.py --region=0,0,720
 ```
 
 ### NDI入力
 
 利用可能な NDI ソースを一覧表示します。
 ```
-uv run elfmonitor.py --list-ndi
+uv run elfdisplay.py --list-ndi
 ```
 
 NDI ソース名を指定して受信します。部分一致にも対応しています。
 ```
-uv run elfmonitor.py --ndi="CAMERA"
+uv run elfdisplay.py --ndi="CAMERA"
 ```
 
 ソース名を省略すると、最初に見つかったソースを使用します。
 ```
-uv run elfmonitor.py --ndi
+uv run elfdisplay.py --ndi
 ```
 
 - 座標は物理ピクセルです。

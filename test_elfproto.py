@@ -47,7 +47,7 @@ def test_ndi_bgra_frame_conversion():
     import numpy as np
 
     import NDIlib
-    from elfmonitor import ndi_frame_to_bgra
+    from elfdisplay import ndi_frame_to_bgra
 
     frame = SimpleNamespace(
         xres=2,

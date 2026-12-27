@@ -1,5 +1,5 @@
 [project]
-name = "elfmonitor"
+name = "elfdisplay"
 version = "0.1.0"
 description = "Mirror a selected screen area to a small USB monitor (Elfcast)"
 license = "Unlicense"

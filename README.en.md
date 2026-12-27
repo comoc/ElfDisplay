@@ -1,4 +1,4 @@
-# ELFMonitor
+# ElfDisplay
 
 [日本語](README.md)
 
@@ -28,10 +28,10 @@ Mirror a selected area of the screen on Windows, macOS, or Linux, or an NDI sour
 
 ## Usage
 
-On Windows, double-click `ELFMonitor.bat` or run:
+On Windows, double-click `ElfDisplay.bat` or run:
 
 ```sh
-uv run elfmonitor.py
+uv run elfdisplay.py
 ```
 
 On macOS and Linux, run the command above. Drag to select an area (the aspect ratio is fixed at 240:296); press Esc to cancel. Press Ctrl+C to stop.
@@ -39,24 +39,24 @@ On macOS and Linux, run the command above. Drag to select an area (the aspect ra
 Pass the displayed `--region=X,Y,WIDTH` option on the next run to reuse the same area:
 
 ```sh
-uv run elfmonitor.py --region=0,0,720
+uv run elfdisplay.py --region=0,0,720
 ```
 
 ### NDI input
 
 List discovered NDI sources:
 ```sh
-uv run elfmonitor.py --list-ndi
+uv run elfdisplay.py --list-ndi
 ```
 
 Receive a source by exact or partial name:
 ```sh
-uv run elfmonitor.py --ndi="CAMERA"
+uv run elfdisplay.py --ndi="CAMERA"
 ```
 
 Without a source name, the first discovered source is used:
 ```sh
-uv run elfmonitor.py --ndi
+uv run elfdisplay.py --ndi
 ```
 
 - Coordinates are in physical pixels.
