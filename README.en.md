@@ -61,7 +61,7 @@ uv run elfdisplay.py --ndi
 ```
 
 - Coordinates are in physical pixels.
-- Only one program can use the monitor at a time. Close the Chrome sender page if it is open.
+- Only one program can use the monitor at a time.
 - If the monitor is disconnected, the program waits and reconnects automatically. Connect it before starting the program.
 - The last displayed frame remains on the monitor after the program stops.
 
