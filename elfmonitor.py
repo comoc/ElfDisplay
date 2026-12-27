@@ -1,4 +1,4 @@
-"""Mirror a selected area of the screen to Elfcast.
+"""Mirror a screen area or NDI source to Elfcast.
 
   uv run elfmonitor.py                     Select an area by dragging
   uv run elfmonitor.py --region X,Y,WIDTH  Mirror a specified area (height follows the aspect ratio)
@@ -16,6 +16,7 @@ from fractions import Fraction
 import av
 import libusb_package
 import mss
+import NDIlib
 import numpy as np
 import usb.core
 import usb.util
@@ -203,6 +204,9 @@ class Capture:
                 self.draw_cursor(info.hCursor, info.ptScreenPos.x, info.ptScreenPos.y)
         return self.image
 
+    def close(self):
+        self.screen.close()
+
     def draw_cursor(self, cursor, x, y):
         icon = ICONINFO()
         if not user32.GetIconInfo(cursor, ctypes.byref(icon)):
@@ -212,6 +216,145 @@ class Capture:
         user32.DrawIconEx(self.dc, x - self.region["left"] - icon.xHotspot, y - self.region["top"] - icon.yHotspot,
                           cursor, 0, 0, 0, None, 3)  # 3 = DI_NORMAL
         gdi32.GdiFlush()
+
+
+class NDIError(Exception):
+    pass
+
+
+def ndi_frame_to_bgra(frame):
+    """Convert a received NDI video frame to a reusable BGRA ndarray."""
+    width, height = frame.xres, frame.yres
+    if width < 1 or height < 1:
+        raise NDIError("Received an empty NDI video frame.")
+
+    stride = frame.line_stride_in_bytes or width * 4
+    try:
+        raw = np.frombuffer(frame.data, dtype=np.uint8)
+    except (TypeError, BufferError) as e:
+        raise NDIError(f"Unable to read NDI video frame data ({e})") from e
+
+    if frame.FourCC in (NDIlib.FOURCC_VIDEO_TYPE_BGRA, NDIlib.FOURCC_VIDEO_TYPE_BGRX):
+        rows = raw[:height * stride].reshape(height, stride)
+        return np.ascontiguousarray(rows[:, :width * 4]).reshape(height, width, 4).copy()
+
+    if frame.FourCC in (NDIlib.FOURCC_VIDEO_TYPE_RGBA, NDIlib.FOURCC_VIDEO_TYPE_RGBX):
+        rows = raw[:height * stride].reshape(height, stride)
+        rgba = np.ascontiguousarray(rows[:, :width * 4]).reshape(height, width, 4)
+        bgra = rgba.copy()
+        bgra[:, :, 0], bgra[:, :, 2] = rgba[:, :, 2].copy(), rgba[:, :, 0].copy()
+        return bgra
+
+    if frame.FourCC == NDIlib.FOURCC_VIDEO_TYPE_UYVY:
+        uyvy_stride = frame.line_stride_in_bytes or width * 2
+        rows = raw[:height * uyvy_stride].reshape(height, uyvy_stride)
+        uyvy = np.ascontiguousarray(rows[:, :width * 2])
+        video_frame = av.VideoFrame.from_ndarray(uyvy, format="uyvy422")
+        return video_frame.reformat(format="bgra").to_ndarray()
+
+    raise NDIError(f"Unsupported NDI video format: {frame.FourCC}")
+
+
+class NDICapture:
+    """Discover and receive video from an NDI source."""
+
+    def __init__(self, source_name=None):
+        if not NDIlib.initialize():
+            raise NDIError("Unable to initialize NDI.")
+
+        find_desc = NDIlib.FindCreate()
+        find_desc.show_local_sources = True
+        self.find = NDIlib.find_create_v2(find_desc)
+        if self.find is None:
+            raise NDIError("Unable to start NDI source discovery.")
+
+        sources = self._wait_for_sources(source_name)
+        if not sources:
+            raise NDIError("No NDI sources were found.")
+
+        if source_name:
+            source = next((s for s in sources if s.ndi_name == source_name), None)
+            if source is None:
+                source = next((s for s in sources
+                               if source_name.lower() in s.ndi_name.lower()), None)
+            if source is None:
+                names = ", ".join(s.ndi_name for s in sources)
+                raise NDIError(f"NDI source '{source_name}' was not found. Available sources: {names}")
+        else:
+            source = sources[0]
+
+        recv_desc = NDIlib.RecvCreateV3()
+        recv_desc.source_to_connect_to = source
+        recv_desc.color_format = NDIlib.RECV_COLOR_FORMAT_BGRX_BGRA
+        recv_desc.bandwidth = NDIlib.RECV_BANDWIDTH_HIGHEST
+        recv_desc.allow_video_fields = True
+        recv_desc.ndi_recv_name = "ELFMonitor"
+        self.recv = NDIlib.recv_create_v3(recv_desc)
+        if self.recv is None:
+            raise NDIError("Unable to create the NDI receiver.")
+
+        self.image = None
+        print(f"NDI source: {source.ndi_name}", flush=True)
+
+    def _wait_for_sources(self, source_name):
+        deadline = time.monotonic() + 10
+        while True:
+            NDIlib.find_wait_for_sources(self.find, 250)
+            sources = NDIlib.find_get_current_sources(self.find)
+            if sources:
+                if not source_name:
+                    return sources
+                if any(s.ndi_name == source_name or source_name.lower() in s.ndi_name.lower()
+                       for s in sources):
+                    return sources
+            if time.monotonic() >= deadline:
+                return sources
+
+    def grab(self):
+        frame_type, video, audio, metadata = NDIlib.recv_capture_v2(
+            self.recv, 100, True, False, False)
+        try:
+            if frame_type == NDIlib.FRAME_TYPE_VIDEO:
+                self.image = ndi_frame_to_bgra(video)
+        finally:
+            if frame_type == NDIlib.FRAME_TYPE_VIDEO:
+                NDIlib.recv_free_video_v2(self.recv, video)
+            elif frame_type == NDIlib.FRAME_TYPE_AUDIO:
+                NDIlib.recv_free_audio_v2(self.recv, audio)
+            elif frame_type == NDIlib.FRAME_TYPE_METADATA:
+                NDIlib.recv_free_metadata(self.recv, metadata)
+
+        if self.image is None:
+            return np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
+        return self.image
+
+    def close(self):
+        if getattr(self, "recv", None) is not None:
+            NDIlib.recv_destroy(self.recv)
+            self.recv = None
+        if getattr(self, "find", None) is not None:
+            NDIlib.find_destroy(self.find)
+            self.find = None
+
+
+def list_ndi_sources():
+    if not NDIlib.initialize():
+        raise NDIError("Unable to initialize NDI.")
+    find_desc = NDIlib.FindCreate()
+    find_desc.show_local_sources = True
+    find = NDIlib.find_create_v2(find_desc)
+    if find is None:
+        raise NDIError("Unable to start NDI source discovery.")
+    try:
+        NDIlib.find_wait_for_sources(find, 3000)
+        sources = NDIlib.find_get_current_sources(find)
+        if not sources:
+            print("No NDI sources found.")
+        else:
+            for source in sources:
+                print(source.ndi_name)
+    finally:
+        NDIlib.find_destroy(find)
 
 
 def region_from_width(left, top, width):
@@ -314,8 +457,7 @@ def stream(encoder, monitor, capture):
         time.sleep(due - now)
 
 
-def mirror(region):
-    capture = Capture(region)
+def mirror(capture):
     try:
         encoder, monitor = connect()
         while True:
@@ -329,27 +471,50 @@ def mirror(region):
             encoder, monitor = reconnect()
     except KeyboardInterrupt:
         print("\nStopped.")
-    except (MonitorError, usb.core.USBError) as e:
+    except (MonitorError, NDIError, usb.core.USBError) as e:
         raise SystemExit(str(e))
+    finally:
+        capture.close()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Mirror a screen area to Elfcast.")
-    parser.add_argument("--region", type=parse_region, metavar="X,Y,WIDTH",
-                        help="Capture area in physical pixels. Drag to select if omitted. "
-                             "If X is negative, use =, e.g. --region=-100,0,480.")
+    parser = argparse.ArgumentParser(description="Mirror a screen area or NDI source to Elfcast.")
+    input_group = parser.add_mutually_exclusive_group()
+    input_group.add_argument("--region", type=parse_region, metavar="X,Y,WIDTH",
+                             help="Capture area in physical pixels. Drag to select if omitted. "
+                                  "If X is negative, use =, e.g. --region=-100,0,480.")
+    input_group.add_argument("--ndi", nargs="?", const="", metavar="SOURCE",
+                             help="Receive an NDI source. Omit SOURCE to use the first discovered source.")
+    parser.add_argument("--list-ndi", action="store_true",
+                        help="List discovered NDI sources and exit.")
     args = parser.parse_args()
+
+    if args.list_ndi:
+        try:
+            list_ndi_sources()
+        except NDIError as e:
+            raise SystemExit(str(e))
+        return
+
     if sys.platform == "win32":
         import ctypes
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except AttributeError:
             ctypes.windll.user32.SetProcessDPIAware()
-    region = args.region or select_region()
-    if region is None:
-        return
-    print("Selected area: --region={left},{top},{width}".format(**region))
-    mirror(region)
+
+    if args.ndi is not None:
+        try:
+            capture = NDICapture(args.ndi or None)
+        except NDIError as e:
+            raise SystemExit(str(e))
+    else:
+        region = args.region or select_region()
+        if region is None:
+            return
+        print("Selected area: --region={left},{top},{width}".format(**region))
+        capture = Capture(region)
+    mirror(capture)
 
 
 if __name__ == "__main__":

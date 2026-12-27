@@ -4,7 +4,14 @@ version = "0.1.0"
 description = "Mirror a selected screen area to a small USB monitor (Elfcast)"
 license = "Unlicense"
 requires-python = ">=3.12"
-dependencies = ["av", "libusb-package", "mss", "numpy", "pyusb"]
+dependencies = [
+    "av",
+    "libusb-package",
+    "mss",
+    "ndi-python>=6.3.2.6",
+    "numpy",
+    "pyusb",
+]
 
 [dependency-groups]
 dev = ["pytest"]

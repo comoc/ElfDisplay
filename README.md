@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Windows、macOS、Linux の画面の一部を切り出して、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
+Windows、macOS、Linux の画面の一部、または NDI ソースを、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
 
 ## 準備
 - [uv](https://docs.astral.sh/uv/) を入れる
@@ -32,6 +32,23 @@ uv run elfmonitor.py
 起動時に表示される `--region=X,Y,幅` を付けると、次から同じ範囲で始まります。
 ```
 uv run elfmonitor.py --region=0,0,720
+```
+
+### NDI入力
+
+利用可能な NDI ソースを一覧表示します。
+```
+uv run elfmonitor.py --list-ndi
+```
+
+NDI ソース名を指定して受信します。部分一致にも対応しています。
+```
+uv run elfmonitor.py --ndi="CAMERA"
+```
+
+ソース名を省略すると、最初に見つかったソースを使用します。
+```
+uv run elfmonitor.py --ndi
 ```
 
 - 座標は物理ピクセルです。

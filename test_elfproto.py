@@ -39,3 +39,25 @@ def test_annexb_conversion():
     stream = b"\0\0\0\1" + sps + b"\0\0\0\1" + pps + b"\0\0\1" + idr
     assert P.make_avcc(stream).hex() == "014d0014ffe10005" + sps.hex() + "010004" + pps.hex()
     assert P.make_sample(stream) == b"\0\0\0\4" + idr
+
+
+def test_ndi_bgra_frame_conversion():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    import NDIlib
+    from elfmonitor import ndi_frame_to_bgra
+
+    frame = SimpleNamespace(
+        xres=2,
+        yres=1,
+        line_stride_in_bytes=8,
+        FourCC=NDIlib.FOURCC_VIDEO_TYPE_BGRX,
+        data=np.array([[1, 2, 3, 4], [5, 6, 7, 8]], dtype=np.uint8).tobytes(),
+    )
+
+    result = ndi_frame_to_bgra(frame)
+    assert result.shape == (1, 2, 4)
+    assert result.dtype == np.uint8
+    assert result.tolist() == [[[1, 2, 3, 4], [5, 6, 7, 8]]]

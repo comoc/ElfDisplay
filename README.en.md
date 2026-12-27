@@ -2,7 +2,7 @@
 
 [日本語](README.md)
 
-Mirror a selected area of the screen to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps.
+Mirror a selected area of the screen or an NDI source to the Elfcast small USB monitor (`05ac:12ad`) at 30 fps.
 
 ## Setup
 
@@ -40,6 +40,23 @@ Pass the displayed `--region=X,Y,WIDTH` option on the next run to reuse the same
 
 ```sh
 uv run elfmonitor.py --region=0,0,720
+```
+
+### NDI input
+
+List discovered NDI sources:
+```sh
+uv run elfmonitor.py --list-ndi
+```
+
+Receive a source by exact or partial name:
+```sh
+uv run elfmonitor.py --ndi="CAMERA"
+```
+
+Without a source name, the first discovered source is used:
+```sh
+uv run elfmonitor.py --ndi
 ```
 
 - Coordinates are in physical pixels.
