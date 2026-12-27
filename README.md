@@ -1,5 +1,7 @@
 # ELFMonitor
 
+[English](README.en.md)
+
 Windows、macOS、Linux の画面の一部を切り出して、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
 
 ## 準備
