@@ -1,4 +1,4 @@
-"""参照実装 (elf-monitor の make_golden.js) の出力 golden.txt とバイト単位で比べる。"""
+"""Compare packets byte-for-byte with golden.txt from elf-monitor's make_golden.js."""
 from pathlib import Path
 
 import pytest

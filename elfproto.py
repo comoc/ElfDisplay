@@ -1,7 +1,7 @@
-"""Elfcast (05ac:12ad) と話すパケットの組み立てと読み取り。
+"""Build and parse packets for communicating with Elfcast (05ac:12ad).
 
-要素 = 長さ(4, ヘッダ込み) + 4 文字タグ(逆順) + 中身。数値はリトルエンディアン。
-仕様: https://github.com/msonrm/elf-monitor の README
+An element consists of its total length (4 bytes), a reversed 4-character tag, and payload.
+Numbers are little-endian. Protocol reference: https://github.com/msonrm/elf-monitor
 """
 import struct
 
@@ -17,7 +17,7 @@ def element(name: str, payload: bytes) -> bytes:
     return struct.pack("<I4s", 8 + len(payload), tag(name)) + payload
 
 
-# --- 辞書 ---
+# --- Dictionaries ---
 def u32(v: int) -> bytes:
     return element("nmbv", struct.pack("<BI", 3, v))
 
@@ -39,7 +39,7 @@ def string(v: str) -> bytes:
 
 
 def entries(items: dict) -> bytes:
-    """キー(文字列か番号)と、組み立て済みの値の並び。"""
+    """Encode a sequence of keys (strings or numbers) and prebuilt values."""
     out = b""
     for key, value in items.items():
         k = element("idxk", struct.pack("<H", key)) if isinstance(key, int) else element("strk", key.encode())
@@ -51,7 +51,7 @@ def dictionary(items: dict, name: str = "dict") -> bytes:
     return element(name, entries(items))
 
 
-# --- 時刻と映像形式 ---
+# --- Timing and video format ---
 def cmtime(value: int, scale: int = NS, flags: int = 1) -> bytes:
     return struct.pack("<qIIq", value, scale, flags, 0)
 
@@ -62,11 +62,11 @@ def cmtime_dict(value: int, scale: int) -> bytes:
 
 def video_format(width: int, height: int, avcc: bytes) -> bytes:
     extensions = dictionary({
-        80: string("ITU_R_709_2"),  # 原色
-        75: string("IEC_sRGB"),     # 伝達関数
+        80: string("ITU_R_709_2"),  # Color primaries
+        75: string("IEC_sRGB"),     # Transfer function
         49: dictionary({105: element("datv", avcc)}),
         52: string("H.264"),
-        71: string("ITU_R_709_2"),  # YCbCr 行列
+        71: string("ITU_R_709_2"),  # YCbCr matrix
         84: boolean(True),
     }, "extn")
     return element("fdsc",
@@ -76,7 +76,7 @@ def video_format(width: int, height: int, avcc: bytes) -> bytes:
                    + extensions)
 
 
-# --- パケット ---
+# --- Packets ---
 def sync(subtype: str, clock_ref: int, corr: int, payload: bytes = b"") -> bytes:
     return element("sync", struct.pack("<Q4sQ", clock_ref, tag(subtype), corr) + payload)
 
@@ -116,7 +116,7 @@ def srat(ref: int) -> bytes:
 
 def feed(ref: int, sample: bytes, pts_ns: int, width: int, height: int,
          keyframe: bool, fmt: bytes | None, fps: int) -> bytes:
-    """映像 1 フレーム。fmt は最初の 1 回だけ付ける。"""
+    """Encode one video frame. Include fmt only with the first frame."""
     rect = dictionary({46: f64(width), 47: f64(height), 45: f64(0), 44: f64(0)})
     attachments = dictionary({
         28: dictionary({46: f64(width), 47: f64(width)}),
@@ -146,12 +146,12 @@ def describe(packet: bytes) -> str:
 
 # --- H.264 ---
 def split_annexb(data: bytes) -> list[bytes]:
-    """開始コード区切りのデータを NAL に分ける。"""
+    """Split start-code-delimited data into NAL units."""
     return [nal.rstrip(b"\0") for nal in data.split(b"\0\0\1")[1:]]
 
 
 def make_avcc(extradata: bytes) -> bytes:
-    """SPS/PPS から avcC を作る(Baseline / Main 用)。"""
+    """Build avcC from SPS/PPS (for Baseline/Main profiles)."""
     nals = split_annexb(extradata)
     sps = next(n for n in nals if n[0] & 0x1F == 7)
     pps = next(n for n in nals if n[0] & 0x1F == 8)
@@ -160,6 +160,6 @@ def make_avcc(extradata: bytes) -> bytes:
 
 
 def make_sample(data: bytes) -> bytes:
-    """映像の NAL だけを 4 バイト長さ付きで並べる(SEI/SPS/PPS/AUD は除く)。"""
+    """Join video NAL units with 4-byte lengths, excluding SEI/SPS/PPS/AUD."""
     return b"".join(struct.pack(">I", len(n)) + n
                     for n in split_annexb(data) if n[0] & 0x1F not in (6, 7, 8, 9))

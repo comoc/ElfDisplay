@@ -1,13 +1,29 @@
 # ELFMonitor
 
-Windows の画面の一部を切り出して、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
+[English](README.en.md)
+
+Windows、macOS、Linux の画面の一部を切り出して、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
 
 ## 準備
-- [Zadig](https://zadig.akeo.ie/) で `Elfcast`（USB ID `05AC 12AD`）に `WinUSB` を入れる（最初の 1 回だけ）
 - [uv](https://docs.astral.sh/uv/) を入れる
 
+### Windows
+- [Zadig](https://zadig.akeo.ie/) で `Elfcast`（USB ID `05AC 12AD`）に `WinUSB` を入れる（最初の 1 回だけ）
+
+### macOS
+- macOS の「画面収録」で、ターミナルまたは実行するアプリを許可する
+- 初回のみ、USB デバイスへのアクセスに管理者権限が必要になる場合があります
+
+### Linux
+- X11 環境を推奨します（Wayland では画面の範囲選択や取得が制限される場合があります）
+- 通常ユーザーで USB デバイスへアクセスできるよう、udev ルールなどを設定します。例:
+  ```
+  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="12ad", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/99-elfcast.rules
+  sudo udevadm control --reload-rules
+  ```
+
 ## 使い方
-`ELFMonitor.bat` をダブルクリックするか、次を実行します。
+Windows では `ELFMonitor.bat` をダブルクリックするか、次を実行します。macOS/Linux では次を実行します。
 ```
 uv run elfmonitor.py
 ```
