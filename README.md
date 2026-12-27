@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Windows、macOS、Linux の画面の一部、または NDI ソースを、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
+Windows・macOS・Linux の画面の一部または NDI ソースを、小型 USB モニタ（Elfcast、`05ac:12ad`）に 30fps で映します。
 
 ## 準備
 - [uv](https://docs.astral.sh/uv/) を入れる
