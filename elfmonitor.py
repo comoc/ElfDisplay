@@ -1,17 +1,16 @@
-"""Windows の画面の一部を切り出して Elfcast に映す。
+"""画面の一部を切り出して Elfcast に映す。
 
   uv run elfmonitor.py                     範囲をドラッグで選んで映す
   uv run elfmonitor.py --region X,Y,幅     範囲を指定して映す(高さは縦横比から決まる)
 """
 import argparse
-import ctypes
 import queue
 import struct
+import sys
 import threading
 import time
 import tkinter as tk
 from collections import defaultdict
-from ctypes import wintypes
 from fractions import Fraction
 
 import av
@@ -144,36 +143,44 @@ class Encoder:
         return P.make_sample(bytes(packet)), packet.is_keyframe
 
 
-class CURSORINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD),
-                ("hCursor", wintypes.HANDLE), ("ptScreenPos", wintypes.POINT)]
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
 
+    class CURSORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD),
+                    ("hCursor", wintypes.HANDLE), ("ptScreenPos", wintypes.POINT)]
 
-class ICONINFO(ctypes.Structure):
-    _fields_ = [("fIcon", wintypes.BOOL), ("xHotspot", wintypes.DWORD), ("yHotspot", wintypes.DWORD),
-                ("hbmMask", wintypes.HANDLE), ("hbmColor", wintypes.HANDLE)]
+    class ICONINFO(ctypes.Structure):
+        _fields_ = [("fIcon", wintypes.BOOL), ("xHotspot", wintypes.DWORD), ("yHotspot", wintypes.DWORD),
+                    ("hbmMask", wintypes.HANDLE), ("hbmColor", wintypes.HANDLE)]
 
-
-user32, gdi32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
-user32.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(ICONINFO)]
-user32.DrawIconEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_int, wintypes.HANDLE, ctypes.c_int,
-                              ctypes.c_int, wintypes.UINT, wintypes.HANDLE, wintypes.UINT]
-gdi32.CreateCompatibleDC.argtypes = [wintypes.HANDLE]
-gdi32.CreateCompatibleDC.restype = wintypes.HANDLE
-gdi32.CreateDIBSection.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.UINT,
-                                   ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]
-gdi32.CreateDIBSection.restype = wintypes.HANDLE
-gdi32.SelectObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-gdi32.DeleteObject.argtypes = [wintypes.HANDLE]
+    user32, gdi32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
+    user32.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(ICONINFO)]
+    user32.DrawIconEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_int, wintypes.HANDLE, ctypes.c_int,
+                                  ctypes.c_int, wintypes.UINT, wintypes.HANDLE, wintypes.UINT]
+    gdi32.CreateCompatibleDC.argtypes = [wintypes.HANDLE]
+    gdi32.CreateCompatibleDC.restype = wintypes.HANDLE
+    gdi32.CreateDIBSection.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.UINT,
+                                       ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]
+    gdi32.CreateDIBSection.restype = wintypes.HANDLE
+    gdi32.SelectObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    gdi32.DeleteObject.argtypes = [wintypes.HANDLE]
 
 
 class Capture:
-    """画面の範囲を、マウスカーソル込みで取り込む。"""
+    """画面の範囲を取り込む。Windows だけマウスカーソルも描く。"""
 
     def __init__(self, region):
         self.region = region
         self.screen = mss.MSS()
         width, height = region["width"], region["height"]
+        self.image = np.empty((height, width, 4), dtype=np.uint8)
+        self.windows_cursor = None
+        if sys.platform == "win32":
+            self._setup_windows_cursor(width, height)
+
+    def _setup_windows_cursor(self, width, height):
         # GDI でカーソルを描けるビットマップ(上から下へ並ぶ 32bit BGRA)。終了まで使い続ける
         header = struct.pack("<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
         bits = ctypes.c_void_p()
@@ -191,9 +198,10 @@ class Capture:
         except ScreenShotError:
             return self.image  # 画面ロック中などは取得できないので、前の絵を使う
         self.image[:] = np.frombuffer(shot.raw, np.uint8).reshape(self.image.shape)
-        info = CURSORINFO(cbSize=ctypes.sizeof(CURSORINFO))
-        if user32.GetCursorInfo(ctypes.byref(info)) and info.flags == 1:  # 1 = 表示中
-            self.draw_cursor(info.hCursor, info.ptScreenPos.x, info.ptScreenPos.y)
+        if sys.platform == "win32":
+            info = CURSORINFO(cbSize=ctypes.sizeof(CURSORINFO))
+            if user32.GetCursorInfo(ctypes.byref(info)) and info.flags == 1:  # 1 = 表示中
+                self.draw_cursor(info.hCursor, info.ptScreenPos.x, info.ptScreenPos.y)
         return self.image
 
     def draw_cursor(self, cursor, x, y):
@@ -223,8 +231,15 @@ def parse_region(text):
 
 def select_region():
     """全画面に半透明の幕を出し、縦横比を固定したドラッグで範囲を選ぶ。Esc で None。"""
-    metrics = ctypes.windll.user32.GetSystemMetrics
-    x0, y0, w, h = (metrics(i) for i in (76, 77, 78, 79))  # 全モニタを囲む矩形
+    if sys.platform == "win32":
+        import ctypes
+        metrics = ctypes.windll.user32.GetSystemMetrics
+        x0, y0, w, h = (metrics(i) for i in (76, 77, 78, 79))  # 全モニタを囲む矩形
+    else:
+        with mss.MSS() as screen:
+            monitor = screen.monitors[1] if len(screen.monitors) > 1 else screen.monitors[0]
+        x0, y0 = monitor["left"], monitor["top"]
+        w, h = monitor["width"], monitor["height"]
     root = tk.Tk()
     root.overrideredirect(True)
     root.geometry(f"{w}x{h}+{x0}+{y0}")
@@ -325,7 +340,12 @@ def main():
                         help="切り出す範囲(物理ピクセル)。省略するとドラッグで選ぶ。"
                              "X が負なら --region=-100,0,480 のように = でつなぐ")
     args = parser.parse_args()
-    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # 座標を物理ピクセルにそろえる
+    if sys.platform == "win32":
+        import ctypes
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except AttributeError:
+            ctypes.windll.user32.SetProcessDPIAware()
     region = args.region or select_region()
     if region is None:
         return
