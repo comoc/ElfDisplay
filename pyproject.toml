@@ -1,0 +1,10 @@
+[project]
+name = "elfmonitor"
+version = "0.1.0"
+description = "Windows の画面の一部を小型 USB モニタ (Elfcast) に映す"
+license = "Unlicense"
+requires-python = ">=3.12"
+dependencies = ["av", "libusb-package", "mss", "numpy", "pyusb"]
+
+[dependency-groups]
+dev = ["pytest"]
