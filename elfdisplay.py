@@ -47,7 +47,7 @@ class Monitor:
             usb.util.claim_interface(self.dev, 0)
         except (usb.core.USBError, NotImplementedError) as e:
             usb.util.dispose_resources(self.dev)
-            raise MonitorError(f"Unable to open the monitor. Close any app using it, such as a Chrome page ({e})")
+            raise MonitorError(f"Unable to open the monitor. Close any app using it ({e})")
         self.replies = defaultdict(queue.Queue)
         self.need = 0
         self.running = True
